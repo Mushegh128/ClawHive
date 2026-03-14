@@ -15,6 +15,7 @@ use ipc::{
     AppState, get_install_status, greet, list_devices, poll_health, restart_all, restart_device,
     start_install, stop_all, stop_device,
 };
+use ssh::{MemoryKeyStore, RealSshExecutor, SshPool};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,11 +29,34 @@ pub fn run() {
         }
     };
 
+    // Initialize SSH subsystem: generate or load keys, create pool.
+    let key_store = MemoryKeyStore::new();
+    let private_key = match ssh::keys::KeyStore::load_private_key(&key_store) {
+        Ok(Some(key)) => key,
+        _ => {
+            match ssh::generate_keypair() {
+                Ok((priv_key, pub_key)) => {
+                    log::info!("Generated new SSH keypair. Public key: {}", pub_key);
+                    let _ = ssh::keys::KeyStore::store_private_key(&key_store, &priv_key);
+                    priv_key
+                }
+                Err(e) => {
+                    log::warn!("Failed to generate SSH keypair: {}. SSH features will not work.", e);
+                    String::new()
+                }
+            }
+        }
+    };
+
+    let ssh_executor: Arc<dyn ssh::SshExecutor> = Arc::new(RealSshExecutor::new());
+    let ssh_pool = Arc::new(SshPool::new(ssh_executor, private_key));
+
     let fleet_manager = FleetManager::new(adb_client.clone());
     let app_state = AppState {
         fleet: Arc::new(Mutex::new(fleet_manager)),
         adb: adb_client,
         installers: Arc::new(Mutex::new(HashMap::new())),
+        ssh_pool,
     };
 
     tauri::Builder::default()

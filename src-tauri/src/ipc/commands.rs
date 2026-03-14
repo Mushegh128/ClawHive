@@ -9,6 +9,7 @@ use tokio::sync::Mutex;
 use crate::adb::AdbClient;
 use crate::fleet::{Device, FleetManager};
 use crate::installer::{InstallProgress, Installer};
+use crate::ssh::SshPool;
 
 /// Shared application state accessible from IPC commands.
 pub struct AppState {
@@ -18,6 +19,8 @@ pub struct AppState {
     pub adb: Arc<dyn AdbClient>,
     /// Active installers keyed by device serial.
     pub installers: Arc<Mutex<HashMap<String, Installer>>>,
+    /// SSH connection pool for device sessions.
+    pub ssh_pool: Arc<SshPool>,
 }
 
 /// Poll ADB for devices and return the current device list.

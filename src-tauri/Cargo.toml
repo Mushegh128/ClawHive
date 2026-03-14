@@ -23,6 +23,10 @@ tauri-plugin-log = "2"
 thiserror = "1.0"
 tokio = { version = "1", features = ["full"] }
 async-trait = "0.1"
+russh = { version = "0.57", default-features = false, features = ["ring", "flate2"] }
+ssh-key = { version = "0.6", features = ["ed25519", "rand_core"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
 mockall = "0.13"

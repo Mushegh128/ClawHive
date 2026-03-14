@@ -2,6 +2,7 @@ mod adb;
 mod fleet;
 mod installer;
 mod ipc;
+mod settings;
 mod ssh;
 
 use std::collections::HashMap;
@@ -13,9 +14,9 @@ use adb::RealAdbClient;
 use fleet::FleetManager;
 use ipc::{
     AppState, enable_wifi_adb, export_fleet_config, fetch_config, get_device_ip,
-    get_install_status, greet, import_fleet_config, list_devices, poll_health, restart_all,
-    restart_device, save_config, ssh_close, ssh_open, ssh_resize, ssh_write, start_install,
-    stop_all, stop_device,
+    get_install_status, get_settings, greet, import_fleet_config, list_devices, poll_health,
+    restart_all, restart_device, save_app_settings, save_config, ssh_close, ssh_open, ssh_resize,
+    ssh_write, start_install, stop_all, stop_device,
 };
 use ssh::{MemoryKeyStore, RealSshExecutor, SshPool, TerminalManager};
 
@@ -53,6 +54,11 @@ pub fn run() {
     let ssh_executor: Arc<dyn ssh::SshExecutor> = Arc::new(RealSshExecutor::new());
     let ssh_pool = Arc::new(SshPool::new(ssh_executor, private_key.clone()));
 
+    // Resolve app data directory for persistent settings storage.
+    let data_dir = dirs::data_dir()
+        .unwrap_or_else(|| std::path::PathBuf::from("."))
+        .join("com.antigraviti.clawhive");
+
     let fleet_manager = FleetManager::new(adb_client.clone());
     let app_state = AppState {
         fleet: Arc::new(Mutex::new(fleet_manager)),
@@ -61,6 +67,7 @@ pub fn run() {
         ssh_pool,
         terminals: Arc::new(TerminalManager::new()),
         ssh_private_key: private_key,
+        data_dir,
     };
 
     tauri::Builder::default()
@@ -89,7 +96,9 @@ pub fn run() {
             fetch_config,
             save_config,
             export_fleet_config,
-            import_fleet_config
+            import_fleet_config,
+            get_settings,
+            save_app_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

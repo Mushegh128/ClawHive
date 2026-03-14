@@ -27,6 +27,7 @@ russh = { version = "0.57", default-features = false, features = ["ring", "flate
 ssh-key = { version = "0.6", features = ["ed25519", "rand_core"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 uuid = { version = "1", features = ["v4"] }
+dirs = "6"
 
 [dev-dependencies]
 mockall = "0.13"

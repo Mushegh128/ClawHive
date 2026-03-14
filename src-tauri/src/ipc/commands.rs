@@ -11,6 +11,7 @@ use serde::Serialize;
 use crate::adb::AdbClient;
 use crate::fleet::{config::FleetConfig, Device, FleetManager};
 use crate::installer::{InstallProgress, Installer};
+use crate::settings::{self, AppSettings};
 use crate::ssh::{SshPool, TerminalManager, TerminalSession};
 
 /// Shared application state accessible from IPC commands.
@@ -27,6 +28,8 @@ pub struct AppState {
     pub terminals: Arc<TerminalManager>,
     /// SSH private key for terminal connections.
     pub ssh_private_key: String,
+    /// Application data directory for persistent storage.
+    pub data_dir: std::path::PathBuf,
 }
 
 /// Info about an opened SSH terminal session.
@@ -331,6 +334,18 @@ pub async fn export_fleet_config(state: State<'_, AppState>) -> Result<String, S
 #[tauri::command]
 pub async fn import_fleet_config(json: String) -> Result<FleetConfig, String> {
     FleetConfig::from_json(&json).map_err(|e| format!("Invalid fleet config: {}", e))
+}
+
+/// Load application settings from disk.
+#[tauri::command]
+pub fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
+    settings::load_settings(&state.data_dir).map_err(|e| e.to_string())
+}
+
+/// Save application settings to disk.
+#[tauri::command]
+pub fn save_app_settings(settings_data: AppSettings, state: State<'_, AppState>) -> Result<(), String> {
+    settings::save_settings(&state.data_dir, &settings_data).map_err(|e| e.to_string())
 }
 
 /// Returns a greeting — placeholder command for smoke testing.

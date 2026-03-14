@@ -39,6 +39,17 @@ vi.mock("@xterm/addon-web-links", () => ({
 
 vi.mock("@xterm/xterm/css/xterm.css", () => ({}));
 
+// Mock CodeMirror for Config tab
+vi.mock("@uiw/react-codemirror", () => ({
+  default: ({ value }: { value: string }) => (
+    <textarea data-testid="codemirror-mock" value={value} readOnly />
+  ),
+}));
+
+vi.mock("@codemirror/lang-json", () => ({
+  json: vi.fn(() => []),
+}));
+
 function makeDevice(overrides: Partial<Device> = {}): Device {
   return {
     serial: "DEV001",
@@ -203,6 +214,56 @@ describe("ProPanel", () => {
       expect(
         screen.getByTestId("ssh-console-disconnected")
       ).toBeInTheDocument();
+    });
+  });
+
+  it("shows tab switcher with terminal and config tabs", async () => {
+    render(<ProPanel />);
+    await waitFor(() => {
+      expect(screen.getByTestId("pro-tab-terminal")).toBeInTheDocument();
+      expect(screen.getByTestId("pro-tab-config")).toBeInTheDocument();
+    });
+  });
+
+  it("switches to config tab when clicked", async () => {
+    render(<ProPanel />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("pro-tab-config")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("pro-tab-config"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("config-no-device")).toBeInTheDocument();
+    });
+  });
+
+  it("shows config editor with device when config tab and device selected", async () => {
+    mockInvoke.mockImplementation((cmd: string) => {
+      if (cmd === "list_devices") {
+        return Promise.resolve([makeDevice()]);
+      }
+      return Promise.resolve(null);
+    });
+
+    render(<ProPanel />);
+
+    // Wait for devices
+    await waitFor(() => {
+      expect(screen.getByText(/Pixel 4/)).toBeInTheDocument();
+    });
+
+    // Select device
+    fireEvent.change(screen.getByTestId("pro-device-select"), {
+      target: { value: "DEV001" },
+    });
+
+    // Switch to config tab
+    fireEvent.click(screen.getByTestId("pro-tab-config"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("config-editor")).toBeInTheDocument();
     });
   });
 });

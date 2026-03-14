@@ -12,9 +12,9 @@ use tokio::sync::Mutex;
 use adb::RealAdbClient;
 use fleet::FleetManager;
 use ipc::{
-    AppState, enable_wifi_adb, get_device_ip, get_install_status, greet, list_devices, poll_health,
-    restart_all, restart_device, ssh_close, ssh_open, ssh_resize, ssh_write, start_install,
-    stop_all, stop_device,
+    AppState, enable_wifi_adb, fetch_config, get_device_ip, get_install_status, greet,
+    list_devices, poll_health, restart_all, restart_device, save_config, ssh_close, ssh_open,
+    ssh_resize, ssh_write, start_install, stop_all, stop_device,
 };
 use ssh::{MemoryKeyStore, RealSshExecutor, SshPool, TerminalManager};
 
@@ -84,7 +84,9 @@ pub fn run() {
             ssh_open,
             ssh_write,
             ssh_resize,
-            ssh_close
+            ssh_close,
+            fetch_config,
+            save_config
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

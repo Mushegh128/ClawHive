@@ -246,6 +246,77 @@ pub async fn ssh_close(session_id: String, state: State<'_, AppState>) -> Result
     Ok(())
 }
 
+/// Fetch the OpenClaw config file from a device via SSH.
+#[tauri::command]
+pub async fn fetch_config(
+    serial: String,
+    host: String,
+    port: Option<u16>,
+    username: Option<String>,
+    config_path: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let ssh_port = port.unwrap_or(8022);
+    let user = username.unwrap_or_else(|| "root".into());
+    let path = config_path.unwrap_or_else(|| "~/.openclaw/config.json".into());
+
+    let output = state
+        .ssh_pool
+        .exec_on(&serial, &host, ssh_port, &user, &format!("cat {}", path))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !output.success() {
+        return Err(format!(
+            "Failed to read config (exit {}): {}",
+            output.exit_code,
+            output.stderr.trim()
+        ));
+    }
+
+    Ok(output.stdout)
+}
+
+/// Save the OpenClaw config file to a device via SSH.
+#[tauri::command]
+pub async fn save_config(
+    serial: String,
+    host: String,
+    port: Option<u16>,
+    username: Option<String>,
+    config_path: Option<String>,
+    content: String,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    // Validate JSON before sending
+    serde_json::from_str::<serde_json::Value>(&content)
+        .map_err(|e| format!("Invalid JSON: {}", e))?;
+
+    let ssh_port = port.unwrap_or(8022);
+    let user = username.unwrap_or_else(|| "root".into());
+    let path = config_path.unwrap_or_else(|| "~/.openclaw/config.json".into());
+
+    // Escape single quotes in content for the shell command
+    let escaped = content.replace('\'', "'\\''");
+    let cmd = format!("printf '%s' '{}' > {}", escaped, path);
+
+    let output = state
+        .ssh_pool
+        .exec_on(&serial, &host, ssh_port, &user, &cmd)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !output.success() {
+        return Err(format!(
+            "Failed to save config (exit {}): {}",
+            output.exit_code,
+            output.stderr.trim()
+        ));
+    }
+
+    Ok(())
+}
+
 /// Returns a greeting — placeholder command for smoke testing.
 #[tauri::command]
 pub fn greet(name: &str) -> String {

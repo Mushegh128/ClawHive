@@ -3,10 +3,14 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Device } from "../../lib/types";
 import { useSshSession } from "../../hooks/useSshSession";
 import { SshConsole } from "./SshConsole";
+import { ConfigEditor } from "./ConfigEditor";
+
+type ProTab = "terminal" | "config";
 
 export function ProPanel() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [selectedSerial, setSelectedSerial] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<ProTab>("terminal");
   const ssh = useSshSession();
 
   // Fetch devices on mount
@@ -28,7 +32,7 @@ export function ProPanel() {
     (d) => d.state.type === "Ready" || d.state.type === "AdbEnabled"
   );
 
-  const selectedDevice = devices.find((d) => d.serial === selectedSerial);
+  const selectedDevice = devices.find((d) => d.serial === selectedSerial) ?? null;
 
   const handleOpenTerminal = async () => {
     if (!selectedDevice) return;
@@ -66,7 +70,7 @@ export function ProPanel() {
           ))}
         </select>
 
-        {!ssh.connected ? (
+        {activeTab === "terminal" && !ssh.connected && (
           <button
             data-testid="pro-open-terminal"
             onClick={handleOpenTerminal}
@@ -75,7 +79,9 @@ export function ProPanel() {
           >
             {ssh.connecting ? "Connecting..." : "Open Terminal"}
           </button>
-        ) : (
+        )}
+
+        {activeTab === "terminal" && ssh.connected && (
           <button
             data-testid="pro-disconnect"
             onClick={handleDisconnect}
@@ -93,18 +99,49 @@ export function ProPanel() {
             Connected
           </span>
         )}
+
+        {/* Tab switcher */}
+        <div className="ml-auto flex gap-1">
+          <button
+            data-testid="pro-tab-terminal"
+            onClick={() => setActiveTab("terminal")}
+            className={`px-3 py-1 text-sm rounded ${
+              activeTab === "terminal"
+                ? "bg-gray-800 text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+            }`}
+          >
+            Terminal
+          </button>
+          <button
+            data-testid="pro-tab-config"
+            onClick={() => setActiveTab("config")}
+            className={`px-3 py-1 text-sm rounded ${
+              activeTab === "config"
+                ? "bg-gray-800 text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+            }`}
+          >
+            Config
+          </button>
+        </div>
       </div>
 
-      {/* Terminal area */}
+      {/* Content area */}
       <div className="flex-1 min-h-0">
-        <SshConsole
-          connected={ssh.connected}
-          connecting={ssh.connecting}
-          error={ssh.error}
-          onInput={ssh.write}
-          onResize={ssh.resize}
-          onDataRef={ssh.onData}
-        />
+        {activeTab === "terminal" && (
+          <SshConsole
+            connected={ssh.connected}
+            connecting={ssh.connecting}
+            error={ssh.error}
+            onInput={ssh.write}
+            onResize={ssh.resize}
+            onDataRef={ssh.onData}
+          />
+        )}
+        {activeTab === "config" && (
+          <ConfigEditor device={selectedDevice} />
+        )}
       </div>
     </div>
   );

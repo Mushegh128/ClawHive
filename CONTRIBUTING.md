@@ -27,8 +27,6 @@ pnpm test         # React tests
 
 ## Coding Conventions
 
-See [CLAUDE.md](CLAUDE.md) for detailed coding standards. Key points:
-
 - **Rust:** doc comments on public functions, `thiserror` for errors, no `unwrap()` in library code, mockable traits for ADB/SSH
 - **React:** strict TypeScript (no `any`), `data-testid` on interactive elements, Tailwind only (no inline styles), tests alongside components
 - **Git:** conventional commits (`feat:`, `fix:`, `test:`, `chore:`), branch naming (`feat/`, `fix/`, `test/`)

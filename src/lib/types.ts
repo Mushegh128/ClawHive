@@ -32,6 +32,12 @@ export interface Device {
   ssh_port: number;
 }
 
+/** Info returned when opening an SSH terminal session. */
+export interface SshSessionInfo {
+  session_id: string;
+  event_name: string;
+}
+
 /** Map DeviceState to a display label. */
 export function stateLabel(state: DeviceState): string {
   switch (state.type) {

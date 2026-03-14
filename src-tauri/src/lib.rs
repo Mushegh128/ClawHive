@@ -13,9 +13,10 @@ use adb::RealAdbClient;
 use fleet::FleetManager;
 use ipc::{
     AppState, enable_wifi_adb, get_device_ip, get_install_status, greet, list_devices, poll_health,
-    restart_all, restart_device, start_install, stop_all, stop_device,
+    restart_all, restart_device, ssh_close, ssh_open, ssh_resize, ssh_write, start_install,
+    stop_all, stop_device,
 };
-use ssh::{MemoryKeyStore, RealSshExecutor, SshPool};
+use ssh::{MemoryKeyStore, RealSshExecutor, SshPool, TerminalManager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -49,7 +50,7 @@ pub fn run() {
     };
 
     let ssh_executor: Arc<dyn ssh::SshExecutor> = Arc::new(RealSshExecutor::new());
-    let ssh_pool = Arc::new(SshPool::new(ssh_executor, private_key));
+    let ssh_pool = Arc::new(SshPool::new(ssh_executor, private_key.clone()));
 
     let fleet_manager = FleetManager::new(adb_client.clone());
     let app_state = AppState {
@@ -57,6 +58,8 @@ pub fn run() {
         adb: adb_client,
         installers: Arc::new(Mutex::new(HashMap::new())),
         ssh_pool,
+        terminals: Arc::new(TerminalManager::new()),
+        ssh_private_key: private_key,
     };
 
     tauri::Builder::default()
@@ -77,7 +80,11 @@ pub fn run() {
             restart_all,
             stop_all,
             get_device_ip,
-            enable_wifi_adb
+            enable_wifi_adb,
+            ssh_open,
+            ssh_write,
+            ssh_resize,
+            ssh_close
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -11,7 +11,7 @@ use crate::ssh::keys::parse_private_key;
 use crate::ssh::types::{SshExecutor, SshOutput, SshSession};
 
 /// SSH client handler for russh — accepts all host keys (for now).
-struct ClientHandler;
+pub struct ClientHandler;
 
 impl client::Handler for ClientHandler {
     type Error = russh::Error;

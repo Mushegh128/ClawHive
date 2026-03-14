@@ -6,10 +6,12 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
 
+use serde::Serialize;
+
 use crate::adb::AdbClient;
 use crate::fleet::{Device, FleetManager};
 use crate::installer::{InstallProgress, Installer};
-use crate::ssh::SshPool;
+use crate::ssh::{SshPool, TerminalManager, TerminalSession};
 
 /// Shared application state accessible from IPC commands.
 pub struct AppState {
@@ -21,6 +23,19 @@ pub struct AppState {
     pub installers: Arc<Mutex<HashMap<String, Installer>>>,
     /// SSH connection pool for device sessions.
     pub ssh_pool: Arc<SshPool>,
+    /// Active terminal sessions for Pro mode.
+    pub terminals: Arc<TerminalManager>,
+    /// SSH private key for terminal connections.
+    pub ssh_private_key: String,
+}
+
+/// Info about an opened SSH terminal session.
+#[derive(Serialize)]
+pub struct SshSessionInfo {
+    /// Unique session ID.
+    pub session_id: String,
+    /// Tauri event name for receiving output.
+    pub event_name: String,
 }
 
 /// Poll ADB for devices and return the current device list.
@@ -160,6 +175,75 @@ pub async fn enable_wifi_adb(
         .enable_wifi_adb(&serial, &host_ip, port.unwrap_or(5555))
         .await
         .map_err(|e| e.to_string())
+}
+
+/// Open an interactive SSH terminal session on a device.
+#[tauri::command]
+pub async fn ssh_open(
+    serial: String,
+    host: String,
+    port: Option<u16>,
+    username: Option<String>,
+    state: State<'_, AppState>,
+    app: AppHandle,
+) -> Result<SshSessionInfo, String> {
+    let ssh_port = port.unwrap_or(8022);
+    let user = username.unwrap_or_else(|| "root".into());
+
+    let session = TerminalSession::open(
+        &host,
+        ssh_port,
+        &user,
+        &state.ssh_private_key,
+        serial,
+        app,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+
+    let info = SshSessionInfo {
+        session_id: session.id.clone(),
+        event_name: format!("ssh-output-{}", session.id),
+    };
+
+    state.terminals.add(session).await;
+    Ok(info)
+}
+
+/// Write data to an SSH terminal session (user keystrokes).
+#[tauri::command]
+pub async fn ssh_write(
+    session_id: String,
+    data: Vec<u8>,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    state
+        .terminals
+        .write(&session_id, data)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Resize an SSH terminal session.
+#[tauri::command]
+pub async fn ssh_resize(
+    session_id: String,
+    cols: u32,
+    rows: u32,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    state
+        .terminals
+        .resize(&session_id, cols, rows)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Close an SSH terminal session.
+#[tauri::command]
+pub async fn ssh_close(session_id: String, state: State<'_, AppState>) -> Result<(), String> {
+    state.terminals.close(&session_id).await;
+    Ok(())
 }
 
 /// Returns a greeting — placeholder command for smoke testing.

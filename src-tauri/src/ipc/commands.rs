@@ -1,16 +1,23 @@
 /// Tauri IPC commands exposed to the frontend.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Mutex;
 
+use crate::adb::AdbClient;
 use crate::fleet::{Device, FleetManager};
+use crate::installer::{InstallProgress, Installer};
 
 /// Shared application state accessible from IPC commands.
 pub struct AppState {
     /// The fleet manager, protected by async mutex.
     pub fleet: Arc<Mutex<FleetManager>>,
+    /// ADB client shared across the app.
+    pub adb: Arc<dyn AdbClient>,
+    /// Active installers keyed by device serial.
+    pub installers: Arc<Mutex<HashMap<String, Installer>>>,
 }
 
 /// Poll ADB for devices and return the current device list.
@@ -19,6 +26,63 @@ pub async fn list_devices(state: State<'_, AppState>) -> Result<Vec<Device>, Str
     let mut fleet = state.fleet.lock().await;
     fleet.poll().await.map_err(|e| e.to_string())?;
     Ok(fleet.devices().into_iter().cloned().collect())
+}
+
+/// Start installation on a device. Runs all steps and emits progress events.
+#[tauri::command]
+pub async fn start_install(
+    serial: String,
+    api_key: String,
+    state: State<'_, AppState>,
+    app: AppHandle,
+) -> Result<InstallProgress, String> {
+    let adb = state.adb.clone();
+
+    let mut installer = Installer::new(adb, serial.clone());
+    installer.set_api_key(api_key);
+
+    // Run steps one by one, emitting progress after each
+    while installer.current_step() != crate::installer::InstallStep::Done {
+        match installer.run_step().await {
+            Ok(progress) => {
+                let _ = app.emit("install-progress", &progress);
+            }
+            Err(e) => {
+                let error_progress = InstallProgress {
+                    serial: serial.clone(),
+                    step: installer.current_step(),
+                    label: installer.current_step().label().to_string(),
+                    percent: 0,
+                    log: String::new(),
+                    done: false,
+                    error: Some(e.to_string()),
+                };
+                let _ = app.emit("install-progress", &error_progress);
+                return Err(e.to_string());
+            }
+        }
+    }
+
+    let final_progress = installer.progress();
+    let _ = app.emit("install-progress", &final_progress);
+
+    // Update device state in fleet
+    {
+        let mut fleet = state.fleet.lock().await;
+        fleet.set_device_state(&serial, crate::fleet::DeviceState::Ready);
+    }
+
+    Ok(final_progress)
+}
+
+/// Get the current install progress for a device (if an install is active).
+#[tauri::command]
+pub async fn get_install_status(
+    serial: String,
+    state: State<'_, AppState>,
+) -> Result<Option<InstallProgress>, String> {
+    let installers = state.installers.lock().await;
+    Ok(installers.get(&serial).map(|i| i.progress()))
 }
 
 /// Returns a greeting — placeholder command for smoke testing.

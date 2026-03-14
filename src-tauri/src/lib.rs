@@ -4,13 +4,14 @@ mod installer;
 mod ipc;
 mod ssh;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use tokio::sync::Mutex;
 
 use adb::RealAdbClient;
 use fleet::FleetManager;
-use ipc::{AppState, greet, list_devices};
+use ipc::{AppState, get_install_status, greet, list_devices, start_install};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -19,15 +20,16 @@ pub fn run() {
     let adb_client: Arc<dyn adb::AdbClient> = match RealAdbClient::new(None) {
         Ok(client) => Arc::new(client),
         Err(_) => {
-            // ADB not installed — we'll still start, but list_devices will report the error
             log::warn!("ADB binary not found. Device detection will not work until ADB is installed.");
             Arc::new(NoopAdbClient)
         }
     };
 
-    let fleet_manager = FleetManager::new(adb_client);
+    let fleet_manager = FleetManager::new(adb_client.clone());
     let app_state = AppState {
         fleet: Arc::new(Mutex::new(fleet_manager)),
+        adb: adb_client,
+        installers: Arc::new(Mutex::new(HashMap::new())),
     };
 
     tauri::Builder::default()
@@ -37,7 +39,12 @@ pub fn run() {
                 .build(),
         )
         .manage(app_state)
-        .invoke_handler(tauri::generate_handler![greet, list_devices])
+        .invoke_handler(tauri::generate_handler![
+            greet,
+            list_devices,
+            start_install,
+            get_install_status
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -123,4 +123,11 @@ impl FleetManager {
     pub fn device_count(&self) -> usize {
         self.devices.len()
     }
+
+    /// Set the state of a device by serial (used by installer on completion).
+    pub fn set_device_state(&mut self, serial: &str, state: DeviceState) {
+        if let Some(device) = self.devices.get_mut(serial) {
+            device.state = state;
+        }
+    }
 }

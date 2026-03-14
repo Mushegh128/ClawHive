@@ -3,6 +3,7 @@
 /// This module manages the fleet of connected devices,
 /// tracking their state and driving state transitions.
 
+pub mod config;
 mod device;
 mod manager;
 

@@ -4,8 +4,9 @@ import type { Device } from "../../lib/types";
 import { useSshSession } from "../../hooks/useSshSession";
 import { SshConsole } from "./SshConsole";
 import { ConfigEditor } from "./ConfigEditor";
+import { ImportExport } from "./ImportExport";
 
-type ProTab = "terminal" | "config";
+type ProTab = "terminal" | "config" | "fleet";
 
 export function ProPanel() {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -124,6 +125,17 @@ export function ProPanel() {
           >
             Config
           </button>
+          <button
+            data-testid="pro-tab-fleet"
+            onClick={() => setActiveTab("fleet")}
+            className={`px-3 py-1 text-sm rounded ${
+              activeTab === "fleet"
+                ? "bg-gray-800 text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+            }`}
+          >
+            Import/Export
+          </button>
         </div>
       </div>
 
@@ -142,6 +154,7 @@ export function ProPanel() {
         {activeTab === "config" && (
           <ConfigEditor device={selectedDevice} />
         )}
+        {activeTab === "fleet" && <ImportExport />}
       </div>
     </div>
   );

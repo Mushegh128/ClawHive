@@ -9,7 +9,7 @@ use tokio::sync::Mutex;
 use serde::Serialize;
 
 use crate::adb::AdbClient;
-use crate::fleet::{Device, FleetManager};
+use crate::fleet::{config::FleetConfig, Device, FleetManager};
 use crate::installer::{InstallProgress, Installer};
 use crate::ssh::{SshPool, TerminalManager, TerminalSession};
 
@@ -315,6 +315,22 @@ pub async fn save_config(
     }
 
     Ok(())
+}
+
+/// Export the current fleet configuration as a JSON string.
+#[tauri::command]
+pub async fn export_fleet_config(state: State<'_, AppState>) -> Result<String, String> {
+    let fleet = state.fleet.lock().await;
+    let devices: Vec<&Device> = fleet.devices();
+    let config = FleetConfig::from_fleet(&devices);
+    config.to_json().map_err(|e| e.to_string())
+}
+
+/// Import a fleet configuration from a JSON string.
+/// Returns the parsed config for display.
+#[tauri::command]
+pub async fn import_fleet_config(json: String) -> Result<FleetConfig, String> {
+    FleetConfig::from_json(&json).map_err(|e| format!("Invalid fleet config: {}", e))
 }
 
 /// Returns a greeting — placeholder command for smoke testing.

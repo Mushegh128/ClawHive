@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { FleetDashboard } from "./FleetDashboard";
 import type { Device } from "../../lib/types";
@@ -21,6 +21,10 @@ function makeDevice(overrides: Partial<Device> = {}): Device {
     battery_percent: null,
     is_charging: null,
     temperature_c: null,
+    cpu_percent: null,
+    ram_used_mb: null,
+    ram_total_mb: null,
+    openclaw_version: null,
     ...overrides,
   };
 }
@@ -64,5 +68,95 @@ describe("FleetDashboard", () => {
     });
     expect(screen.getByTestId("device-card-DEV001")).toBeInTheDocument();
     expect(screen.getByTestId("device-card-DEV002")).toBeInTheDocument();
+  });
+
+  it("shows action bar when devices are present", async () => {
+    mockInvoke.mockResolvedValue([makeDevice()]);
+    render(<FleetDashboard />);
+    await waitFor(() => {
+      expect(screen.getByTestId("fleet-action-bar")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("select-all-btn")).toBeInTheDocument();
+    expect(screen.getByTestId("restart-all-btn")).toBeInTheDocument();
+    expect(screen.getByTestId("stop-all-btn")).toBeInTheDocument();
+    expect(screen.getByTestId("refresh-btn")).toBeInTheDocument();
+  });
+
+  it("selects a device via checkbox", async () => {
+    mockInvoke.mockResolvedValue([
+      makeDevice({ serial: "DEV001" }),
+      makeDevice({ serial: "DEV002" }),
+    ]);
+    render(<FleetDashboard />);
+    await waitFor(() => {
+      expect(screen.getByTestId("fleet-grid")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("device-select-DEV001"));
+    expect(screen.getByTestId("selection-count")).toHaveTextContent(
+      "1 selected"
+    );
+  });
+
+  it("select all button selects all devices", async () => {
+    mockInvoke.mockResolvedValue([
+      makeDevice({ serial: "DEV001" }),
+      makeDevice({ serial: "DEV002" }),
+    ]);
+    render(<FleetDashboard />);
+    await waitFor(() => {
+      expect(screen.getByTestId("fleet-grid")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("select-all-btn"));
+    expect(screen.getByTestId("selection-count")).toHaveTextContent(
+      "2 selected"
+    );
+  });
+
+  it("changes button labels when devices are selected", async () => {
+    mockInvoke.mockResolvedValue([makeDevice({ serial: "DEV001" })]);
+    render(<FleetDashboard />);
+    await waitFor(() => {
+      expect(screen.getByTestId("fleet-grid")).toBeInTheDocument();
+    });
+
+    // Before selection — "Restart All" / "Stop All"
+    expect(screen.getByTestId("restart-all-btn")).toHaveTextContent(
+      "Restart All"
+    );
+    expect(screen.getByTestId("stop-all-btn")).toHaveTextContent("Stop All");
+
+    // Select a device
+    fireEvent.click(screen.getByTestId("device-select-DEV001"));
+
+    // After selection — "Restart Selected" / "Stop Selected"
+    expect(screen.getByTestId("restart-all-btn")).toHaveTextContent(
+      "Restart Selected"
+    );
+    expect(screen.getByTestId("stop-all-btn")).toHaveTextContent(
+      "Stop Selected"
+    );
+  });
+
+  it("deselect all after selecting all", async () => {
+    mockInvoke.mockResolvedValue([
+      makeDevice({ serial: "DEV001" }),
+      makeDevice({ serial: "DEV002" }),
+    ]);
+    render(<FleetDashboard />);
+    await waitFor(() => {
+      expect(screen.getByTestId("fleet-grid")).toBeInTheDocument();
+    });
+
+    // Select all
+    fireEvent.click(screen.getByTestId("select-all-btn"));
+    expect(screen.getByTestId("select-all-btn")).toHaveTextContent(
+      "Deselect All"
+    );
+
+    // Deselect all
+    fireEvent.click(screen.getByTestId("select-all-btn"));
+    expect(screen.queryByTestId("selection-count")).toBeNull();
   });
 });

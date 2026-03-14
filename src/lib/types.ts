@@ -20,6 +20,10 @@ export interface Device {
   battery_percent: number | null;
   is_charging: boolean | null;
   temperature_c: number | null;
+  cpu_percent: number | null;
+  ram_used_mb: number | null;
+  ram_total_mb: number | null;
+  openclaw_version: string | null;
 }
 
 /** Map DeviceState to a display label. */

@@ -164,6 +164,18 @@ mod tests {
                 Ok(self.android_version.clone())
             } else if cmd.contains("ro.product.cpu.abi") {
                 Ok(self.arch.clone())
+            } else if cmd.contains("/sys/class/power_supply/battery/capacity") {
+                Ok("85".into())
+            } else if cmd.contains("/sys/class/power_supply/battery/status") {
+                Ok("Charging".into())
+            } else if cmd.contains("/sys/class/thermal/thermal_zone0/temp") {
+                Ok("35000".into())
+            } else if cmd.contains("/proc/meminfo") {
+                Ok("MemTotal:        3906292 kB\nMemFree:          500000 kB\nMemAvailable:    1953146 kB\n".into())
+            } else if cmd.contains("/proc/stat") {
+                Ok("cpu  10000 500 3000 86500 0 0 0 0 0 0\n".into())
+            } else if cmd.contains("pkill") || cmd.contains("openclaw") {
+                Ok("OK".into())
             } else {
                 Ok(String::new())
             }
@@ -247,5 +259,104 @@ mod tests {
             manager.get_device("DEV003").unwrap().state,
             DeviceState::Offline
         );
+    }
+
+    // -- Health monitoring tests --
+
+    #[tokio::test]
+    async fn test_fleet_manager_poll_health_updates_stats() {
+        let mock = MockAdb::with_devices(vec![RawDevice {
+            serial: "DEV001".into(),
+            status: DeviceStatus::Online,
+        }]);
+
+        let mut manager = FleetManager::new(Arc::new(mock));
+        manager.poll().await.unwrap();
+        // Device is AdbEnabled — health poll should work
+        manager.poll_health().await;
+
+        let dev = manager.get_device("DEV001").unwrap();
+        assert_eq!(dev.battery_percent, Some(85));
+        assert_eq!(dev.is_charging, Some(true));
+        assert_eq!(dev.temperature_c, Some(35.0));
+        assert_eq!(dev.ram_total_mb, Some(3906292 / 1024));
+        assert_eq!(dev.ram_used_mb, Some((3906292 - 1953146) / 1024));
+        assert!(dev.cpu_percent.is_some());
+    }
+
+    #[test]
+    fn test_parse_meminfo_kb() {
+        use crate::fleet::manager::parse_meminfo_kb;
+        assert_eq!(parse_meminfo_kb("MemTotal:        3906292 kB"), Some(3906292));
+        assert_eq!(parse_meminfo_kb("MemAvailable:    1953146 kB"), Some(1953146));
+        assert_eq!(parse_meminfo_kb("invalid"), None);
+    }
+
+    #[test]
+    fn test_parse_cpu_stat() {
+        use crate::fleet::manager::parse_cpu_stat;
+        // cpu  10000 500 3000 86500 → total=100000, busy=13500 → 13.5%
+        let pct = parse_cpu_stat("cpu  10000 500 3000 86500 0 0 0 0 0 0").unwrap();
+        assert!((pct - 13.5).abs() < 0.1);
+
+        assert_eq!(parse_cpu_stat("not a stat line"), None);
+        assert_eq!(parse_cpu_stat(""), None);
+    }
+
+    #[tokio::test]
+    async fn test_fleet_manager_set_device_state() {
+        let mock = MockAdb::with_devices(vec![RawDevice {
+            serial: "DEV001".into(),
+            status: DeviceStatus::Online,
+        }]);
+        let mut manager = FleetManager::new(Arc::new(mock));
+        manager.poll().await.unwrap();
+
+        manager.set_device_state("DEV001", DeviceState::Ready);
+        assert_eq!(manager.get_device("DEV001").unwrap().state, DeviceState::Ready);
+    }
+
+    #[tokio::test]
+    async fn test_fleet_manager_ready_serials() {
+        let mock = MockAdb::with_devices(vec![
+            RawDevice { serial: "DEV001".into(), status: DeviceStatus::Online },
+            RawDevice { serial: "DEV002".into(), status: DeviceStatus::Online },
+        ]);
+        let mut manager = FleetManager::new(Arc::new(mock));
+        manager.poll().await.unwrap();
+
+        // Both are AdbEnabled, not Ready
+        assert!(manager.ready_serials().is_empty());
+
+        manager.set_device_state("DEV001", DeviceState::Ready);
+        let serials = manager.ready_serials();
+        assert_eq!(serials.len(), 1);
+        assert!(serials.contains(&"DEV001".to_string()));
+    }
+
+    #[tokio::test]
+    async fn test_fleet_manager_restart_device() {
+        let mock = MockAdb::with_devices(vec![RawDevice {
+            serial: "DEV001".into(),
+            status: DeviceStatus::Online,
+        }]);
+        let mut manager = FleetManager::new(Arc::new(mock));
+        manager.poll().await.unwrap();
+
+        let result = manager.restart_device("DEV001").await;
+        assert!(result.is_ok());
+    }
+
+    #[tokio::test]
+    async fn test_fleet_manager_stop_device() {
+        let mock = MockAdb::with_devices(vec![RawDevice {
+            serial: "DEV001".into(),
+            status: DeviceStatus::Online,
+        }]);
+        let mut manager = FleetManager::new(Arc::new(mock));
+        manager.poll().await.unwrap();
+
+        let result = manager.stop_device("DEV001").await;
+        assert!(result.is_ok());
     }
 }

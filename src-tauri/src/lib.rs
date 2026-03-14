@@ -11,7 +11,10 @@ use tokio::sync::Mutex;
 
 use adb::RealAdbClient;
 use fleet::FleetManager;
-use ipc::{AppState, get_install_status, greet, list_devices, start_install};
+use ipc::{
+    AppState, get_install_status, greet, list_devices, poll_health, restart_all, restart_device,
+    start_install, stop_all, stop_device,
+};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -43,7 +46,12 @@ pub fn run() {
             greet,
             list_devices,
             start_install,
-            get_install_status
+            get_install_status,
+            poll_health,
+            restart_device,
+            stop_device,
+            restart_all,
+            stop_all
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

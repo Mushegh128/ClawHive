@@ -130,4 +130,130 @@ impl FleetManager {
             device.state = state;
         }
     }
+
+    /// Fetch health stats (battery, CPU, RAM, temperature) for all Ready devices.
+    pub async fn poll_health(&mut self) {
+        let serials: Vec<String> = self
+            .devices
+            .iter()
+            .filter(|(_, d)| d.state == DeviceState::Ready || d.state == DeviceState::AdbEnabled)
+            .map(|(s, _)| s.clone())
+            .collect();
+
+        for serial in serials {
+            self.fetch_health_stats(&serial).await;
+        }
+    }
+
+    /// Fetch health stats for a single device.
+    async fn fetch_health_stats(&mut self, serial: &str) {
+        let adb = self.adb.clone();
+
+        // Battery
+        if let Ok(output) = adb.shell(serial, "cat /sys/class/power_supply/battery/capacity").await {
+            if let Ok(val) = output.trim().parse::<u8>() {
+                if let Some(device) = self.devices.get_mut(serial) {
+                    device.battery_percent = Some(val);
+                }
+            }
+        }
+
+        // Charging status
+        if let Ok(output) = adb.shell(serial, "cat /sys/class/power_supply/battery/status").await {
+            if let Some(device) = self.devices.get_mut(serial) {
+                device.is_charging = Some(output.trim() == "Charging" || output.trim() == "Full");
+            }
+        }
+
+        // Temperature
+        if let Ok(output) = adb.shell(serial, "cat /sys/class/thermal/thermal_zone0/temp").await {
+            if let Ok(val) = output.trim().parse::<f32>() {
+                if let Some(device) = self.devices.get_mut(serial) {
+                    // Kernel reports in millidegrees
+                    device.temperature_c = Some(val / 1000.0);
+                }
+            }
+        }
+
+        // RAM via /proc/meminfo
+        if let Ok(output) = adb.shell(serial, "cat /proc/meminfo").await {
+            let mut total: Option<u32> = None;
+            let mut available: Option<u32> = None;
+            for line in output.lines() {
+                if line.starts_with("MemTotal:") {
+                    total = parse_meminfo_kb(line);
+                } else if line.starts_with("MemAvailable:") {
+                    available = parse_meminfo_kb(line);
+                }
+            }
+            if let (Some(t), Some(a)) = (total, available) {
+                if let Some(device) = self.devices.get_mut(serial) {
+                    device.ram_total_mb = Some(t / 1024);
+                    device.ram_used_mb = Some((t - a) / 1024);
+                }
+            }
+        }
+
+        // CPU via /proc/stat (simplified: idle ratio from first line)
+        if let Ok(output) = adb.shell(serial, "cat /proc/stat").await {
+            if let Some(line) = output.lines().next() {
+                if let Some(cpu_pct) = parse_cpu_stat(line) {
+                    if let Some(device) = self.devices.get_mut(serial) {
+                        device.cpu_percent = Some(cpu_pct);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Restart OpenClaw on a device via ADB shell.
+    pub async fn restart_device(&self, serial: &str) -> Result<String, AdbError> {
+        self.adb.shell(
+            serial,
+            "run-as com.termux files/usr/bin/bash -c 'proot-distro login debian -- bash -c \"pkill -f openclaw; openclaw start &\"' 2>&1",
+        ).await
+    }
+
+    /// Stop OpenClaw on a device via ADB shell.
+    pub async fn stop_device(&self, serial: &str) -> Result<String, AdbError> {
+        self.adb.shell(
+            serial,
+            "run-as com.termux files/usr/bin/bash -c 'proot-distro login debian -- bash -c \"pkill -f openclaw\"' 2>&1",
+        ).await
+    }
+
+    /// Get list of serials for devices in Ready state.
+    pub fn ready_serials(&self) -> Vec<String> {
+        self.devices
+            .iter()
+            .filter(|(_, d)| d.state == DeviceState::Ready)
+            .map(|(s, _)| s.clone())
+            .collect()
+    }
+}
+
+/// Parse a /proc/meminfo line like "MemTotal:        3906292 kB" → kilobytes.
+pub(crate) fn parse_meminfo_kb(line: &str) -> Option<u32> {
+    line.split_whitespace()
+        .nth(1)?
+        .parse::<u32>()
+        .ok()
+}
+
+/// Parse the first line of /proc/stat → approximate CPU usage percentage.
+/// Format: "cpu  user nice system idle iowait irq softirq ..."
+pub(crate) fn parse_cpu_stat(line: &str) -> Option<f32> {
+    let parts: Vec<&str> = line.split_whitespace().collect();
+    if parts.len() < 5 || parts[0] != "cpu" {
+        return None;
+    }
+    let user: f64 = parts[1].parse().ok()?;
+    let nice: f64 = parts[2].parse().ok()?;
+    let system: f64 = parts[3].parse().ok()?;
+    let idle: f64 = parts[4].parse().ok()?;
+    let total = user + nice + system + idle;
+    if total == 0.0 {
+        return None;
+    }
+    Some(((total - idle) / total * 100.0) as f32)
 }

@@ -85,6 +85,58 @@ pub async fn get_install_status(
     Ok(installers.get(&serial).map(|i| i.progress()))
 }
 
+/// Poll health stats (battery, CPU, RAM) for all active devices.
+#[tauri::command]
+pub async fn poll_health(state: State<'_, AppState>) -> Result<Vec<Device>, String> {
+    let mut fleet = state.fleet.lock().await;
+    fleet.poll_health().await;
+    Ok(fleet.devices().into_iter().cloned().collect())
+}
+
+/// Restart OpenClaw on a specific device.
+#[tauri::command]
+pub async fn restart_device(serial: String, state: State<'_, AppState>) -> Result<String, String> {
+    let fleet = state.fleet.lock().await;
+    fleet.restart_device(&serial).await.map_err(|e| e.to_string())
+}
+
+/// Stop OpenClaw on a specific device.
+#[tauri::command]
+pub async fn stop_device(serial: String, state: State<'_, AppState>) -> Result<String, String> {
+    let fleet = state.fleet.lock().await;
+    fleet.stop_device(&serial).await.map_err(|e| e.to_string())
+}
+
+/// Restart OpenClaw on all Ready devices.
+#[tauri::command]
+pub async fn restart_all(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    let fleet = state.fleet.lock().await;
+    let serials = fleet.ready_serials();
+    let mut results = Vec::new();
+    for serial in &serials {
+        match fleet.restart_device(serial).await {
+            Ok(_) => results.push(format!("{}: restarted", serial)),
+            Err(e) => results.push(format!("{}: {}", serial, e)),
+        }
+    }
+    Ok(results)
+}
+
+/// Stop OpenClaw on all Ready devices.
+#[tauri::command]
+pub async fn stop_all(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    let fleet = state.fleet.lock().await;
+    let serials = fleet.ready_serials();
+    let mut results = Vec::new();
+    for serial in &serials {
+        match fleet.stop_device(serial).await {
+            Ok(_) => results.push(format!("{}: stopped", serial)),
+            Err(e) => results.push(format!("{}: {}", serial, e)),
+        }
+    }
+    Ok(results)
+}
+
 /// Returns a greeting — placeholder command for smoke testing.
 #[tauri::command]
 pub fn greet(name: &str) -> String {

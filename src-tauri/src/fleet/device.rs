@@ -45,6 +45,14 @@ pub struct Device {
     pub is_charging: Option<bool>,
     /// Device temperature in Celsius.
     pub temperature_c: Option<f32>,
+    /// CPU usage percentage (0-100).
+    pub cpu_percent: Option<f32>,
+    /// RAM usage in MB.
+    pub ram_used_mb: Option<u32>,
+    /// Total RAM in MB.
+    pub ram_total_mb: Option<u32>,
+    /// OpenClaw version string.
+    pub openclaw_version: Option<String>,
 }
 
 impl Device {
@@ -61,6 +69,10 @@ impl Device {
             battery_percent: None,
             is_charging: None,
             temperature_c: None,
+            cpu_percent: None,
+            ram_used_mb: None,
+            ram_total_mb: None,
+            openclaw_version: None,
         }
     }
 

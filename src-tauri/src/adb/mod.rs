@@ -5,6 +5,7 @@
 
 mod client;
 mod error;
+pub mod network;
 mod types;
 
 pub use client::RealAdbClient;

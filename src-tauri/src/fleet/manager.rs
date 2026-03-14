@@ -4,7 +4,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::adb::{AdbClient, AdbError, DeviceStatus, RawDevice};
-use super::device::{Device, DeviceState};
+use crate::adb::network::{are_same_subnet, parse_device_ip};
+use super::device::{ConnectionMethod, Device, DeviceState};
 
 /// Manages the fleet of connected Android devices.
 pub struct FleetManager {
@@ -220,6 +221,52 @@ impl FleetManager {
             serial,
             "run-as com.termux files/usr/bin/bash -c 'proot-distro login debian -- bash -c \"pkill -f openclaw\"' 2>&1",
         ).await
+    }
+
+    /// Get the WiFi IP address of a device by running `ip route` over ADB shell.
+    pub async fn get_device_ip(&mut self, serial: &str) -> Result<String, AdbError> {
+        let output = self.adb.shell(serial, "ip route").await?;
+        let ip = parse_device_ip(&output).ok_or_else(|| {
+            AdbError::CommandFailed("Could not determine device WiFi IP from ip route".into())
+        })?;
+        if let Some(device) = self.devices.get_mut(serial) {
+            device.wifi_ip = Some(ip.clone());
+        }
+        Ok(ip)
+    }
+
+    /// Enable WiFi ADB on a device: switch to TCP/IP mode, then connect over WiFi.
+    ///
+    /// `host_ip` is the IP of this machine, used for subnet validation.
+    pub async fn enable_wifi_adb(
+        &mut self,
+        serial: &str,
+        host_ip: &str,
+        port: u16,
+    ) -> Result<String, AdbError> {
+        // First get the device's WiFi IP
+        let device_ip = self.get_device_ip(serial).await?;
+
+        // Validate same subnet
+        if !are_same_subnet(&device_ip, host_ip) {
+            return Err(AdbError::CommandFailed(format!(
+                "Device {} and host {} are not on the same /24 subnet",
+                device_ip, host_ip
+            )));
+        }
+
+        // Switch device to TCP/IP mode
+        self.adb.tcpip(serial, port).await?;
+
+        // Connect via WiFi
+        let result = self.adb.connect_ip(&device_ip, port).await?;
+
+        // Update device connection method
+        if let Some(device) = self.devices.get_mut(serial) {
+            device.connection_method = ConnectionMethod::Wifi;
+        }
+
+        Ok(result)
     }
 
     /// Get list of serials for devices in Ready state.

@@ -6,7 +6,7 @@
 mod device;
 mod manager;
 
-pub use device::{Device, DeviceState};
+pub use device::{ConnectionMethod, Device, DeviceState};
 pub use manager::FleetManager;
 
 #[cfg(test)]

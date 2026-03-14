@@ -132,6 +132,23 @@ mod tests {
         ) -> Result<(), AdbError> {
             Ok(())
         }
+
+        async fn tcpip(&self, _serial: &str, _port: u16) -> Result<String, AdbError> {
+            Ok("restarting in TCP mode port: 5555".into())
+        }
+
+        async fn connect_ip(&self, host: &str, port: u16) -> Result<String, AdbError> {
+            Ok(format!("connected to {}:{}", host, port))
+        }
+
+        async fn forward(
+            &self,
+            _serial: &str,
+            _local_port: u16,
+            _remote_port: u16,
+        ) -> Result<(), AdbError> {
+            Ok(())
+        }
     }
 
     // -- Installer integration tests --

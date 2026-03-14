@@ -43,6 +43,15 @@ pub trait AdbClient: Send + Sync {
 
     /// Push a local file to the device.
     async fn push(&self, serial: &str, local: &Path, remote: &str) -> Result<(), AdbError>;
+
+    /// Switch a device to TCP/IP mode on the given port.
+    async fn tcpip(&self, serial: &str, port: u16) -> Result<String, AdbError>;
+
+    /// Connect to a device over TCP/IP.
+    async fn connect_ip(&self, host: &str, port: u16) -> Result<String, AdbError>;
+
+    /// Forward a local TCP port to a remote port on the device.
+    async fn forward(&self, serial: &str, local_port: u16, remote_port: u16) -> Result<(), AdbError>;
 }
 
 /// Parse the text output of `adb devices -l` into a vec of `RawDevice`.

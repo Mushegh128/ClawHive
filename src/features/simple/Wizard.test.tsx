@@ -61,6 +61,13 @@ describe("Wizard", () => {
             battery_percent: null,
             is_charging: null,
             temperature_c: null,
+            cpu_percent: null,
+            ram_used_mb: null,
+            ram_total_mb: null,
+            openclaw_version: null,
+            connection_method: "Usb",
+            wifi_ip: null,
+            ssh_port: 8022,
           },
         ]);
       }
@@ -88,6 +95,13 @@ describe("Wizard", () => {
             battery_percent: null,
             is_charging: null,
             temperature_c: null,
+            cpu_percent: null,
+            ram_used_mb: null,
+            ram_total_mb: null,
+            openclaw_version: null,
+            connection_method: "Usb",
+            wifi_ip: null,
+            ssh_port: 8022,
           },
         ]);
       }
@@ -115,6 +129,13 @@ describe("Wizard", () => {
             battery_percent: null,
             is_charging: null,
             temperature_c: null,
+            cpu_percent: null,
+            ram_used_mb: null,
+            ram_total_mb: null,
+            openclaw_version: null,
+            connection_method: "Usb",
+            wifi_ip: null,
+            ssh_port: 8022,
           },
         ]);
       }
@@ -143,6 +164,13 @@ describe("Wizard", () => {
             battery_percent: null,
             is_charging: null,
             temperature_c: null,
+            cpu_percent: null,
+            ram_used_mb: null,
+            ram_total_mb: null,
+            openclaw_version: null,
+            connection_method: "Usb",
+            wifi_ip: null,
+            ssh_port: 8022,
           },
         ]);
       }
@@ -176,6 +204,13 @@ describe("Wizard", () => {
             battery_percent: null,
             is_charging: null,
             temperature_c: null,
+            cpu_percent: null,
+            ram_used_mb: null,
+            ram_total_mb: null,
+            openclaw_version: null,
+            connection_method: "Usb",
+            wifi_ip: null,
+            ssh_port: 8022,
           },
         ]);
       }

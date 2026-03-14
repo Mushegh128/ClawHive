@@ -2,6 +2,15 @@
 
 use serde::Serialize;
 
+/// How the device is connected to the host.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub enum ConnectionMethod {
+    /// Connected via USB cable (ADB over USB).
+    Usb,
+    /// Connected via WiFi (ADB over TCP/IP).
+    Wifi,
+}
+
 /// Lifecycle state of a device.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", content = "message")]
@@ -53,6 +62,12 @@ pub struct Device {
     pub ram_total_mb: Option<u32>,
     /// OpenClaw version string.
     pub openclaw_version: Option<String>,
+    /// How the device is connected (USB or WiFi).
+    pub connection_method: ConnectionMethod,
+    /// WiFi IP address of the device (from `ip route`).
+    pub wifi_ip: Option<String>,
+    /// SSH port on the device (default 8022 for Termux).
+    pub ssh_port: u16,
 }
 
 impl Device {
@@ -73,6 +88,9 @@ impl Device {
             ram_used_mb: None,
             ram_total_mb: None,
             openclaw_version: None,
+            connection_method: ConnectionMethod::Usb,
+            wifi_ip: None,
+            ssh_port: 8022,
         }
     }
 

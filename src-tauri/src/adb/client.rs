@@ -100,4 +100,33 @@ impl AdbClient for RealAdbClient {
         self.run_adb(&["-s", serial, "push", &local_str, remote])?;
         Ok(())
     }
+
+    /// Switch a device to TCP/IP mode on the given port.
+    async fn tcpip(&self, serial: &str, port: u16) -> Result<String, AdbError> {
+        let output = self.run_adb(&["-s", serial, "tcpip", &port.to_string()])?;
+        Ok(output.trim().to_string())
+    }
+
+    /// Connect to a device over TCP/IP.
+    async fn connect_ip(&self, host: &str, port: u16) -> Result<String, AdbError> {
+        let output = self.run_adb(&["connect", &format!("{}:{}", host, port)])?;
+        Ok(output.trim().to_string())
+    }
+
+    /// Forward a local TCP port to a remote port on the device.
+    async fn forward(
+        &self,
+        serial: &str,
+        local_port: u16,
+        remote_port: u16,
+    ) -> Result<(), AdbError> {
+        self.run_adb(&[
+            "-s",
+            serial,
+            "forward",
+            &format!("tcp:{}", local_port),
+            &format!("tcp:{}", remote_port),
+        ])?;
+        Ok(())
+    }
 }

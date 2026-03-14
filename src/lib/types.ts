@@ -8,6 +8,9 @@ export type DeviceState =
   | { type: "Error"; message: string }
   | { type: "Offline" };
 
+/** How the device is connected to the host. */
+export type ConnectionMethod = "Usb" | "Wifi";
+
 /** A device in the fleet — matches the Rust Device struct serialization. */
 export interface Device {
   serial: string;
@@ -24,6 +27,9 @@ export interface Device {
   ram_used_mb: number | null;
   ram_total_mb: number | null;
   openclaw_version: string | null;
+  connection_method: ConnectionMethod;
+  wifi_ip: string | null;
+  ssh_port: number;
 }
 
 /** Map DeviceState to a display label. */

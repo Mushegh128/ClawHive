@@ -25,6 +25,9 @@ function makeDevice(overrides: Partial<Device> = {}): Device {
     ram_used_mb: null,
     ram_total_mb: null,
     openclaw_version: null,
+    connection_method: "Usb",
+    wifi_ip: null,
+    ssh_port: 8022,
     ...overrides,
   };
 }

@@ -12,8 +12,8 @@ use tokio::sync::Mutex;
 use adb::RealAdbClient;
 use fleet::FleetManager;
 use ipc::{
-    AppState, get_install_status, greet, list_devices, poll_health, restart_all, restart_device,
-    start_install, stop_all, stop_device,
+    AppState, enable_wifi_adb, get_device_ip, get_install_status, greet, list_devices, poll_health,
+    restart_all, restart_device, start_install, stop_all, stop_device,
 };
 use ssh::{MemoryKeyStore, RealSshExecutor, SshPool};
 
@@ -75,7 +75,9 @@ pub fn run() {
             restart_device,
             stop_device,
             restart_all,
-            stop_all
+            stop_all,
+            get_device_ip,
+            enable_wifi_adb
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -99,6 +101,23 @@ impl adb::AdbClient for NoopAdbClient {
         _serial: &str,
         _local: &std::path::Path,
         _remote: &str,
+    ) -> Result<(), adb::AdbError> {
+        Err(adb::AdbError::NotFound)
+    }
+
+    async fn tcpip(&self, _serial: &str, _port: u16) -> Result<String, adb::AdbError> {
+        Err(adb::AdbError::NotFound)
+    }
+
+    async fn connect_ip(&self, _host: &str, _port: u16) -> Result<String, adb::AdbError> {
+        Err(adb::AdbError::NotFound)
+    }
+
+    async fn forward(
+        &self,
+        _serial: &str,
+        _local_port: u16,
+        _remote_port: u16,
     ) -> Result<(), adb::AdbError> {
         Err(adb::AdbError::NotFound)
     }

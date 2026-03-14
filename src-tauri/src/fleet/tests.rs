@@ -176,6 +176,8 @@ mod tests {
                 Ok("cpu  10000 500 3000 86500 0 0 0 0 0 0\n".into())
             } else if cmd.contains("pkill") || cmd.contains("openclaw") {
                 Ok("OK".into())
+            } else if cmd.contains("ip route") {
+                Ok("192.168.1.0/24 dev wlan0 proto kernel scope link src 192.168.1.105".into())
             } else {
                 Ok(String::new())
             }
@@ -186,6 +188,23 @@ mod tests {
             _serial: &str,
             _local: &Path,
             _remote: &str,
+        ) -> Result<(), AdbError> {
+            Ok(())
+        }
+
+        async fn tcpip(&self, _serial: &str, _port: u16) -> Result<String, AdbError> {
+            Ok("restarting in TCP mode port: 5555".into())
+        }
+
+        async fn connect_ip(&self, host: &str, port: u16) -> Result<String, AdbError> {
+            Ok(format!("connected to {}:{}", host, port))
+        }
+
+        async fn forward(
+            &self,
+            _serial: &str,
+            _local_port: u16,
+            _remote_port: u16,
         ) -> Result<(), AdbError> {
             Ok(())
         }
@@ -358,5 +377,71 @@ mod tests {
 
         let result = manager.stop_device("DEV001").await;
         assert!(result.is_ok());
+    }
+
+    // -- Network / WiFi ADB tests --
+
+    #[tokio::test]
+    async fn test_fleet_manager_get_device_ip() {
+        let mock = MockAdb::with_devices(vec![RawDevice {
+            serial: "DEV001".into(),
+            status: DeviceStatus::Online,
+        }]);
+        let mut manager = FleetManager::new(Arc::new(mock));
+        manager.poll().await.unwrap();
+
+        let ip = manager.get_device_ip("DEV001").await.unwrap();
+        assert_eq!(ip, "192.168.1.105");
+        // Should also be stored on the device
+        assert_eq!(
+            manager.get_device("DEV001").unwrap().wifi_ip,
+            Some("192.168.1.105".into())
+        );
+    }
+
+    #[tokio::test]
+    async fn test_fleet_manager_enable_wifi_adb_same_subnet() {
+        use crate::fleet::device::ConnectionMethod;
+
+        let mock = MockAdb::with_devices(vec![RawDevice {
+            serial: "DEV001".into(),
+            status: DeviceStatus::Online,
+        }]);
+        let mut manager = FleetManager::new(Arc::new(mock));
+        manager.poll().await.unwrap();
+
+        // Host is on the same /24 subnet as mock device (192.168.1.x)
+        let result = manager.enable_wifi_adb("DEV001", "192.168.1.50", 5555).await;
+        assert!(result.is_ok());
+        assert_eq!(
+            manager.get_device("DEV001").unwrap().connection_method,
+            ConnectionMethod::Wifi
+        );
+    }
+
+    #[tokio::test]
+    async fn test_fleet_manager_enable_wifi_adb_different_subnet_fails() {
+        let mock = MockAdb::with_devices(vec![RawDevice {
+            serial: "DEV001".into(),
+            status: DeviceStatus::Online,
+        }]);
+        let mut manager = FleetManager::new(Arc::new(mock));
+        manager.poll().await.unwrap();
+
+        // Host is on a different subnet
+        let result = manager.enable_wifi_adb("DEV001", "10.0.0.50", 5555).await;
+        assert!(result.is_err());
+        let err = result.unwrap_err().to_string();
+        assert!(err.contains("not on the same /24 subnet"));
+    }
+
+    #[test]
+    fn test_device_new_defaults_usb_connection() {
+        use crate::fleet::device::ConnectionMethod;
+
+        let d = Device::new("DEV001".into());
+        assert_eq!(d.connection_method, ConnectionMethod::Usb);
+        assert_eq!(d.wifi_ip, None);
+        assert_eq!(d.ssh_port, 8022);
     }
 }

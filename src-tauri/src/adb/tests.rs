@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod tests {
+    use crate::adb::network::{are_same_subnet, parse_device_ip};
     use crate::adb::types::{parse_adb_devices, DeviceStatus};
 
     #[test]
@@ -92,5 +93,53 @@ DEV004\tdevice usb:1-2 product:foo model:bar
         assert_eq!(devices[1].status, DeviceStatus::Offline);
         assert_eq!(devices[2].status, DeviceStatus::Unauthorized);
         assert_eq!(devices[3].status, DeviceStatus::Online);
+    }
+
+    // -- Network utility tests --
+
+    #[test]
+    fn test_parse_device_ip_extracts_wlan_ip() {
+        let output = "\
+192.168.1.0/24 dev wlan0 proto kernel scope link src 192.168.1.105
+10.0.0.0/8 dev rmnet0 proto kernel scope link src 10.0.0.1";
+        assert_eq!(parse_device_ip(output), Some("192.168.1.105".into()));
+    }
+
+    #[test]
+    fn test_parse_device_ip_returns_none_without_wlan() {
+        let output = "10.0.0.0/8 dev rmnet0 proto kernel scope link src 10.0.0.1";
+        assert_eq!(parse_device_ip(output), None);
+    }
+
+    #[test]
+    fn test_parse_device_ip_returns_none_for_empty_output() {
+        assert_eq!(parse_device_ip(""), None);
+    }
+
+    #[test]
+    fn test_parse_device_ip_handles_wlan1() {
+        let output = "192.168.0.0/24 dev wlan1 proto kernel scope link src 192.168.0.50";
+        assert_eq!(parse_device_ip(output), Some("192.168.0.50".into()));
+    }
+
+    #[test]
+    fn test_are_same_subnet_true_for_same_subnet() {
+        assert!(are_same_subnet("192.168.1.10", "192.168.1.20"));
+    }
+
+    #[test]
+    fn test_are_same_subnet_false_for_different_subnet() {
+        assert!(!are_same_subnet("192.168.1.10", "192.168.2.20"));
+    }
+
+    #[test]
+    fn test_are_same_subnet_false_for_invalid_ip() {
+        assert!(!are_same_subnet("192.168.1", "192.168.1.20"));
+        assert!(!are_same_subnet("abc", "192.168.1.20"));
+    }
+
+    #[test]
+    fn test_are_same_subnet_true_for_identical_ips() {
+        assert!(are_same_subnet("10.0.0.1", "10.0.0.1"));
     }
 }

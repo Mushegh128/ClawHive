@@ -140,6 +140,28 @@ pub async fn stop_all(state: State<'_, AppState>) -> Result<Vec<String>, String>
     Ok(results)
 }
 
+/// Get the WiFi IP address of a device.
+#[tauri::command]
+pub async fn get_device_ip(serial: String, state: State<'_, AppState>) -> Result<String, String> {
+    let mut fleet = state.fleet.lock().await;
+    fleet.get_device_ip(&serial).await.map_err(|e| e.to_string())
+}
+
+/// Enable WiFi ADB on a device. Requires the host machine's IP for subnet validation.
+#[tauri::command]
+pub async fn enable_wifi_adb(
+    serial: String,
+    host_ip: String,
+    port: Option<u16>,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let mut fleet = state.fleet.lock().await;
+    fleet
+        .enable_wifi_adb(&serial, &host_ip, port.unwrap_or(5555))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Returns a greeting — placeholder command for smoke testing.
 #[tauri::command]
 pub fn greet(name: &str) -> String {
